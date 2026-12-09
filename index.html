@@ -238,7 +238,7 @@
 
   <script>
     // 請將下方替換為你的 Google Apps Script Web App (/exec) 網址
-    const GAS_EXEC_URL = 'https://script.google.com/macros/s/AKfycbzDyo9SEz6xB3Fk1HZGA3H4riuflIdiINKY7riuegkIqJ-pAWonMNPZeyjzq1ajHkrd/exec';
+    const GAS_EXEC_URL = 'https://script.google.com/macros/s/AKfycbzMfX81BIlMputR8Qhjpx58YNeGfwr8NRSA8Z9wlrfFK4kuXDoAMDpQLzeeo5iwBfFs/exec';
 
     const video = document.getElementById('video');
     const scanCanvas = document.getElementById('scanCanvas');
@@ -377,7 +377,7 @@
         depositInput.focus();
         return;
       }
-      if (!GAS_EXEC_URL || GAS_EXEC_URL === 'https://script.google.com/macros/s/AKfycbzDyo9SEz6xB3Fk1HZGA3H4riuflIdiINKY7riuegkIqJ-pAWonMNPZeyjzq1ajHkrd/exec') {
+      if (!GAS_EXEC_URL || GAS_EXEC_URL === 'https://script.google.com/macros/s/AKfycbzMfX81BIlMputR8Qhjpx58YNeGfwr8NRSA8Z9wlrfFK4kuXDoAMDpQLzeeo5iwBfFs/exec') {
         showMessage('請先在 index.html 設定正確的 GAS_EXEC_URL。', true);
         return;
       }
