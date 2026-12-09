@@ -16,7 +16,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
       background-color: #f3f5f8;
       color: #1f2937;
-     }
+    }
     .container {
       max-width: 480px;
       margin: 4px auto 0;
@@ -237,7 +237,6 @@
   </div>
 
   <script>
-    // 請將下方替換為你的 Google Apps Script Web App (/exec) 網址
     const GAS_EXEC_URL = 'https://script.google.com/macros/s/AKfycbzmZxq6mo1OJYk6LUJUwtPdfFjmLyHy-ci0X5QcE8tc6ypo-73Jr6WJPJJdDAn4nHT0/exec';
 
     const video = document.getElementById('video');
@@ -377,7 +376,7 @@
         depositInput.focus();
         return;
       }
-      if (!GAS_EXEC_URL || GAS_EXEC_URL === 'https://script.google.com/macros/s/AKfycbzmZxq6mo1OJYk6LUJUwtPdfFjmLyHy-ci0X5QcE8tc6ypo-73Jr6WJPJJdDAn4nHT0/exec') {
+      if (!GAS_EXEC_URL || GAS_EXEC_URL === 'YOUR_GAS_EXEC_URL') {
         showMessage('請先在 index.html 設定正確的 GAS_EXEC_URL。', true);
         return;
       }
