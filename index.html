@@ -34,7 +34,7 @@
     }
     .scan-status {
       font-size: 13px;
-      color: #4b5563;
+      color: #374151;
       text-align: center;
       margin-bottom: 10px;
       min-height: 18px;
@@ -60,7 +60,7 @@
       height: 100%;
       object-fit: cover;
     }
-    canvas {
+    #scanCanvas {
       display: none;
     }
     .scan-frame {
@@ -177,4 +177,270 @@
     }
     .msg-success {
       background: #dcfce7;
-      color: #166534
+      color: #166534;
+      border: 1px solid #86efac;
+    }
+    .msg-error {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>住戶包裹登記與提領</h1>
+
+    <div class="scanner-wrap">
+      <div id="scanStatus" class="scan-status">正在啟動即時相機掃描住戶門號 QR code...</div>
+      <div id="scannerBox" class="scanner-box">
+        <video id="video" autoplay playsinline muted></video>
+        <div class="scan-frame"></div>
+      </div>
+      <canvas id="scanCanvas"></canvas>
+      <div class="scan-actions">
+        <button type="button" class="btn-rescan" onclick="startScanner()">重新啟動相機</button>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <label for="doorNoInput" class="field-label">1. 住戶門號</label>
+      <input
+        id="doorNoInput"
+        type="text"
+        placeholder="掃描 QR code 自動帶入，或直接輸入門號"
+        autocomplete="off"
+      />
+    </div>
+
+    <div class="field-group">
+      <label for="depositInput" class="field-label">2. 登計包裹數</label>
+      <div class="stepper">
+        <button type="button" class="step-btn" onclick="changeCount('depositInput', -1)">-</button>
+        <input id="depositInput" type="number" min="0" step="1" value="0" inputmode="numeric" />
+        <button type="button" class="step-btn" onclick="changeCount('depositInput', 1)">+</button>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <label for="pickupInput" class="field-label">3. 提領包裹數</label>
+      <div class="stepper">
+        <button type="button" class="step-btn" onclick="changeCount('pickupInput', -1)">-</button>
+        <input id="pickupInput" type="number" min="0" step="1" value="0" inputmode="numeric" />
+        <button type="button" class="step-btn" onclick="changeCount('pickupInput', 1)">+</button>
+      </div>
+    </div>
+
+    <button id="submitBtn" type="button" class="btn-primary" onclick="submitParcelAction()">送出登記</button>
+
+    <div id="msgBanner" class="message-banner"></div>
+  </div>
+
+  <script>
+    // 請將下方替換為你的 Google Apps Script Web App (/exec) 網址
+    const GAS_EXEC_URL = 'YOUR_GAS_EXEC_URL';
+
+    const video = document.getElementById('video');
+    const scanCanvas = document.getElementById('scanCanvas');
+    const ctx = scanCanvas.getContext('2d', { willReadFrequently: true });
+    const scanStatus = document.getElementById('scanStatus');
+    const scannerBox = document.getElementById('scannerBox');
+    const doorNoInput = document.getElementById('doorNoInput');
+    const depositInput = document.getElementById('depositInput');
+    const pickupInput = document.getElementById('pickupInput');
+    const submitBtn = document.getElementById('submitBtn');
+    const msgBanner = document.getElementById('msgBanner');
+
+    let stream = null;
+    let rafId = null;
+    let scanning = false;
+
+    function showMessage(text, isError) {
+      msgBanner.textContent = text;
+      msgBanner.className = 'message-banner ' + (isError ? 'msg-error' : 'msg-success');
+      msgBanner.style.display = 'block';
+    }
+
+    function hideMessage() {
+      msgBanner.style.display = 'none';
+      msgBanner.textContent = '';
+    }
+
+    function stopScanner() {
+      scanning = false;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (stream) {
+        stream.getTracks().forEach(function (track) {
+          track.stop();
+        });
+        stream = null;
+      }
+    }
+
+    async function requestCameraStream() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('NotSupported');
+      }
+      try {
+        return await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+      } catch (_) {
+        return await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false
+        });
+      }
+    }
+
+    async function startScanner() {
+      stopScanner();
+      scannerBox.style.display = 'flex';
+      scanStatus.textContent = '正在啟動即時相機掃描住戶門號 QR code...';
+
+      try {
+        stream = await requestCameraStream();
+        video.srcObject = stream;
+        await video.play();
+        scanning = true;
+        scanStatus.textContent = '相機已啟動，請將 QR code 對準框內';
+        rafId = requestAnimationFrame(tickScan);
+      } catch (err) {
+        scannerBox.style.display = 'none';
+        const errName = err && err.name ? err.name : (err && err.message ? err.message : '');
+        scanStatus.textContent = '無法開啟即時相機（' + (errName || '權限或裝置限制') + '），可按「重新啟動相機」或手動輸入門號';
+      }
+    }
+
+    function tickScan() {
+      if (!scanning) return;
+
+      if (video.readyState === video.HAVE_ENOUGH_DATA && video.videoWidth > 0 && video.videoHeight > 0) {
+        scanCanvas.width = video.videoWidth;
+        scanCanvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
+
+        const imageData = ctx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+        const code = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: 'attemptBoth'
+        });
+
+        if (code && code.data && String(code.data).trim() !== '') {
+          const scannedDoorNo = String(code.data).trim();
+          stopScanner();
+          scannerBox.style.display = 'none';
+          doorNoInput.value = scannedDoorNo;
+          scanStatus.textContent = '已帶入 QR code 住戶門號：' + scannedDoorNo;
+          depositInput.focus();
+          return;
+        }
+      }
+
+      rafId = requestAnimationFrame(tickScan);
+    }
+
+    function changeCount(inputId, delta) {
+      const el = document.getElementById(inputId);
+      let val = parseInt(el.value, 10);
+      if (isNaN(val)) val = 0;
+      const next = val + delta;
+      el.value = String(next < 0 ? 0 : next);
+    }
+
+    function submitParcelAction() {
+      hideMessage();
+      const doorNo = String(doorNoInput.value || '').trim();
+      const depositCount = parseInt(depositInput.value, 10);
+      const pickupCount = parseInt(pickupInput.value, 10);
+
+      if (!doorNo) {
+        showMessage('請先掃描或輸入住戶門號。', true);
+        doorNoInput.focus();
+        return;
+      }
+      if (isNaN(depositCount) || depositCount < 0) {
+        showMessage('登計包裹數必須為 0 以上的整數。', true);
+        depositInput.focus();
+        return;
+      }
+      if (isNaN(pickupCount) || pickupCount < 0) {
+        showMessage('提領包裹數必須為 0 以上的整數。', true);
+        pickupInput.focus();
+        return;
+      }
+      if (depositCount === 0 && pickupCount === 0) {
+        showMessage('登計包裹數與提領包裹數至少需有一項大於 0。', true);
+        depositInput.focus();
+        return;
+      }
+      if (!GAS_EXEC_URL || GAS_EXEC_URL === 'YOUR_GAS_EXEC_URL') {
+        showMessage('請先在 index.html 設定正確的 GAS_EXEC_URL。', true);
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = '寫入中...';
+
+      fetch(GAS_EXEC_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: JSON.stringify({
+          action: 'recordParcelAction',
+          doorNo: doorNo,
+          depositCount: depositCount,
+          pickupCount: pickupCount
+        })
+      })
+      .then(function (resp) {
+        return resp.json();
+      })
+      .then(function (res) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '送出登記';
+        if (!res || !res.ok) {
+          showMessage('寫入失敗：' + (res && res.error ? res.error : '未知錯誤'), true);
+          return;
+        }
+        doorNoInput.value = '';
+        depositInput.value = '0';
+        pickupInput.value = '0';
+        showMessage(
+          '已記錄至「住戶_包裹數」：住戶門號 ' + res.doorNo +
+          '、登計 ' + res.depositCount +
+          '、提領 ' + res.pickupCount +
+          '｜累計未提領：' + res.unclaimedCount +
+          '（' + res.timestamp + '）',
+          false
+        );
+        startScanner();
+      })
+      .catch(function (err) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '送出登記';
+        showMessage('連線或寫入失敗：' + (err && err.message ? err.message : String(err)), true);
+      });
+    }
+
+    doorNoInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        depositInput.focus();
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', function () {
+      startScanner();
+    });
+
+    window.addEventListener('beforeunload', function () {
+      stopScanner();
+    });
+  </script>
+</body>
+</html>
