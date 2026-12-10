@@ -185,6 +185,10 @@
       color: #991b1b;
       border: 1px solid #fca5a5;
     }
+    .alert-title {
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
   </style>
 </head>
 <body>
@@ -254,15 +258,23 @@
     let rafId = null;
     let scanning = false;
 
-    function showMessage(text, isError) {
-      msgBanner.textContent = text;
+    function showMessage(htmlContent, isError) {
+      msgBanner.innerHTML = htmlContent;
       msgBanner.className = 'message-banner ' + (isError ? 'msg-error' : 'msg-success');
       msgBanner.style.display = 'block';
     }
 
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
     function hideMessage() {
       msgBanner.style.display = 'none';
-      msgBanner.textContent = '';
+      msgBanner.innerHTML = '';
     }
 
     function stopScanner() {
@@ -403,26 +415,34 @@
         submitBtn.disabled = false;
         submitBtn.textContent = '送出登記';
         if (!res || !res.ok) {
-          showMessage('寫入失敗：' + (res && res.error ? res.error : '未知錯誤'), true);
+          showMessage('寫入失敗：' + escapeHtml(res && res.error ? res.error : '未知錯誤'), true);
           return;
         }
         doorNoInput.value = '';
         depositInput.value = '0';
         pickupInput.value = '0';
-        showMessage(
-          '已記錄至「住戶_包裹數」：住戶門號 ' + res.doorNo +
-          '、登計 ' + res.depositCount +
-          '、提領 ' + res.pickupCount +
-          '｜累計未提領：' + res.unclaimedCount +
-          '（' + res.timestamp + '）',
-          false
-        );
+
+        const isNegative = Boolean(res.negativeAlert) || Number(res.unclaimedCount) < 0;
+        const summaryLine =
+          '已記錄至「住戶_包裹數」：住戶門號 ' + escapeHtml(res.doorNo) +
+          '、登計 ' + escapeHtml(res.depositCount) +
+          '、提領 ' + escapeHtml(res.pickupCount) +
+          '｜累計未提領：' + escapeHtml(res.unclaimedCount) +
+          '（' + escapeHtml(res.timestamp) + '）';
+
+        if (isNegative) {
+          const alertMsg = escapeHtml(res.alertMessage || '請確認 包裹登記與提領總數');
+          showMessage('<div class="alert-title">警訊：' + alertMsg + '</div><div>' + summaryLine + '</div>', true);
+        } else {
+          showMessage(summaryLine, false);
+        }
+
         startScanner();
       })
       .catch(function (err) {
         submitBtn.disabled = false;
         submitBtn.textContent = '送出登記';
-        showMessage('連線或寫入失敗：' + (err && err.message ? err.message : String(err)), true);
+        showMessage('連線或寫入失敗：' + escapeHtml(err && err.message ? err.message : String(err)), true);
       });
     }
 
