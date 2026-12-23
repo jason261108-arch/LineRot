@@ -13,7 +13,7 @@
       --primary: #16a34a;
       --primary-hover: #15803d;
       --disabled-bg: #e5e7eb;
-      --disabled-text: #111827;
+      --disabled-text: #4b5563;
       --secondary: #374151;
       --border: #d1d5db;
       --err-bg: #fef2f2;
@@ -113,26 +113,32 @@
       font-weight: 700;
       border-radius: 10px;
       border: none;
-      background: var(--primary);
+      background-color: var(--primary);
       color: #ffffff;
       cursor: pointer;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      -webkit-appearance: none;
+      appearance: none;
     }
 
     .btn-guide:hover:not(:disabled) {
-      background: var(--primary-hover);
+      background-color: var(--primary-hover);
     }
 
-    .btn-guide.retake {
-      background: var(--disabled-bg);
-      color: var(--disabled-text);
-      border: 1px solid var(--border);
+    .btn-guide.retake,
+    .btn-guide.retake:disabled {
+      background-color: #d1d5db;
+      color: #000000;
+      border: 1px solid #9ca3af;
+      opacity: 1;
+      cursor: pointer;
     }
 
     .btn-guide.retake:hover:not(:disabled) {
-      background: #d1d5db;
+      background-color: #9ca3af;
+      color: #000000;
     }
 
     .btn-guide:disabled {
@@ -205,7 +211,7 @@
       height: 48px;
       border: none;
       border-radius: 10px;
-      background: var(--disabled-bg);
+      background-color: var(--disabled-bg);
       color: var(--disabled-text);
       font-size: 16px;
       font-weight: 700;
@@ -213,13 +219,13 @@
     }
 
     .btn-primary.ready {
-      background: var(--primary);
+      background-color: var(--primary);
       color: #ffffff;
       cursor: pointer;
     }
 
     .btn-primary.ready:hover:not(:disabled) {
-      background: var(--primary-hover);
+      background-color: var(--primary-hover);
     }
 
     .btn-primary:disabled {
@@ -402,7 +408,6 @@
 
       const hasPhotoReady = Boolean(pendingPhotoBase64 && pendingPhotoDoorNo === doorNo);
       if (hasPhotoReady) {
-        // 已拍完照時按「重新拍照」：清除暫存與凍結畫面，回到「請為包裹拍照」綠底白字
         clearPendingPhoto();
         setPhotoStatus('已清除照片，請對準包裹後按「請為包裹拍照」');
         clearBanner();
@@ -413,7 +418,6 @@
       capturePhotoLocal();
     }
 
-    // 依目前流程狀態更新「引導/拍照按鈕」與「送出登記按鈕」
     function syncActionButtons() {
       const doorNo = document.getElementById('doorNoInput').value.trim();
       const { depositCount, pickupCount } = getCounts();
@@ -454,7 +458,6 @@
       }
     }
 
-    // 台北時區 YYYYMMDDHHmm（例如 202612221621）
     function getTaipeiTimestampYYYYMMDDHHmm() {
       const parts = new Intl.DateTimeFormat('en-CA', {
         timeZone: 'Asia/Taipei',
@@ -471,7 +474,6 @@
       return `${map.year}${map.month}${map.day}${map.hour}${map.minute}`;
     }
 
-    // 啟動相機串流
     async function startCamera() {
       stopCamera();
       clearPendingPhoto();
@@ -536,7 +538,6 @@
       await startCamera();
     }
 
-    // 持續掃描 QR code
     async function scanLoop() {
       if (!isScanning) return;
       const video = document.getElementById('previewVideo');
@@ -577,7 +578,6 @@
       scanRafId = requestAnimationFrame(scanLoop);
     }
 
-    // QR code 辨識成功：帶入住戶門號並停止 QR 掃描，等待拍照
     function handleQrDetected(doorNo) {
       hasScannedCurrentQr = true;
       clearPendingPhoto();
@@ -592,7 +592,6 @@
       syncActionButtons();
     }
 
-    // 僅在本機擷取 640x480 並凍結攝景框（等待確認登計／提領數量後再於送出時上傳）
     function capturePhotoLocal() {
       const doorNo = document.getElementById('doorNoInput').value.trim();
       const video = document.getElementById('previewVideo');
@@ -639,7 +638,6 @@
       syncActionButtons();
     }
 
-    // 上傳暫存的 640x480 JPEG 至 GAS 指定的 Google 雲端硬碟目錄
     async function uploadPendingPhotoToDrive(doorNo, timestamp, imageBase64) {
       const res = await fetch(GAS_EXEC_URL, {
         method: 'POST',
@@ -659,7 +657,6 @@
       return data;
     }
 
-    // 確認有登計或提領數量後：先上傳照片至雲端硬碟，再送出包裹登記／提領至 GAS
     async function submitParcelAction() {
       const doorNo = document.getElementById('doorNoInput').value.trim();
       const { depositCount, pickupCount } = getCounts();
