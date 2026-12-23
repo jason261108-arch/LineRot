@@ -13,7 +13,7 @@
       --primary: #16a34a;
       --primary-hover: #15803d;
       --disabled-bg: #e5e7eb;
-      --disabled-text: #4b5563;
+      --disabled-text: #111827;
       --secondary: #374151;
       --border: #d1d5db;
       --err-bg: #fef2f2;
@@ -123,6 +123,16 @@
 
     .btn-guide:hover:not(:disabled) {
       background: var(--primary-hover);
+    }
+
+    .btn-guide.retake {
+      background: var(--disabled-bg);
+      color: var(--disabled-text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-guide.retake:hover:not(:disabled) {
+      background: #d1d5db;
     }
 
     .btn-guide:disabled {
@@ -388,7 +398,18 @@
 
     function handleGuideBtnClick() {
       const doorNo = document.getElementById('doorNoInput').value.trim();
-      if (!doorNo) return;
+      if (!doorNo || isSubmitting) return;
+
+      const hasPhotoReady = Boolean(pendingPhotoBase64 && pendingPhotoDoorNo === doorNo);
+      if (hasPhotoReady) {
+        // 已拍完照時按「重新拍照」：清除暫存與凍結畫面，回到「請為包裹拍照」綠底白字
+        clearPendingPhoto();
+        setPhotoStatus('已清除照片，請對準包裹後按「請為包裹拍照」');
+        clearBanner();
+        syncActionButtons();
+        return;
+      }
+
       capturePhotoLocal();
     }
 
@@ -404,6 +425,7 @@
 
       if (!doorNo) {
         guideBtn.textContent = '請對準住戶門號QR Cord';
+        guideBtn.classList.remove('retake');
         guideBtn.disabled = true;
 
         submitBtn.textContent = '請掃描住戶門號QRcode';
@@ -412,7 +434,13 @@
         return;
       }
 
-      guideBtn.textContent = hasPhotoReady ? '重新拍照' : '請為包裹拍照';
+      if (hasPhotoReady) {
+        guideBtn.textContent = '重新拍照';
+        guideBtn.classList.add('retake');
+      } else {
+        guideBtn.textContent = '請為包裹拍照';
+        guideBtn.classList.remove('retake');
+      }
       guideBtn.disabled = isSubmitting;
 
       if (hasPhotoReady && hasValidCount && !isSubmitting) {
