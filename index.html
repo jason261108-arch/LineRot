@@ -12,6 +12,8 @@
       --muted: #6b7280;
       --primary: #16a34a;
       --primary-hover: #15803d;
+      --disabled-bg: #e5e7eb;
+      --disabled-text: #4b5563;
       --secondary: #374151;
       --border: #d1d5db;
       --err-bg: #fef2f2;
@@ -85,11 +87,38 @@
       display: flex;
       gap: 8px;
       justify-content: flex-end;
+      align-items: center;
       margin-bottom: 14px;
     }
 
     .btn-sm {
-      padding: 7px 12px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--disabled-bg);
+      color: var(--disabled-text);
+      cursor: pointer;
+    }
+
+    .btn-sm.photo-ready {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-sm.photo-ready:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-sm:disabled {
+      opacity: 0.75;
+      cursor: not-allowed;
+    }
+
+    .btn-outline {
+      padding: 8px 12px;
       font-size: 13px;
       border-radius: 8px;
       border: 1px solid var(--border);
@@ -98,7 +127,7 @@
       cursor: pointer;
     }
 
-    .btn-sm:hover {
+    .btn-outline:hover {
       background: #f9fafb;
     }
 
@@ -150,19 +179,24 @@
       height: 48px;
       border: none;
       border-radius: 10px;
-      background: var(--primary);
-      color: #fff;
+      background: var(--disabled-bg);
+      color: var(--disabled-text);
       font-size: 16px;
       font-weight: 700;
+      cursor: not-allowed;
+    }
+
+    .btn-primary.ready {
+      background: var(--primary);
+      color: #ffffff;
       cursor: pointer;
     }
 
-    .btn-primary:hover:not(:disabled) {
+    .btn-primary.ready:hover:not(:disabled) {
       background: var(--primary-hover);
     }
 
     .btn-primary:disabled {
-      opacity: 0.6;
       cursor: not-allowed;
     }
 
@@ -211,20 +245,26 @@
     </div>
 
     <div class="toolbar">
-      <button type="button" class="btn-sm" onclick="capturePhotoNow()">拍照上傳</button>
-      <button type="button" class="btn-sm" onclick="restartCameraAndScan()">重新啟動相機</button>
+      <button id="photoBtn" type="button" class="btn-sm" onclick="capturePhotoNow()" disabled>拍照上傳</button>
+      <button type="button" class="btn-outline" onclick="restartCameraAndScan()">重新啟動相機</button>
     </div>
 
     <div class="field-group">
       <label for="doorNoInput" class="field-label">1. 住戶門號</label>
-      <input id="doorNoInput" type="text" placeholder="例如：K000-02" autocomplete="off" />
+      <input
+        id="doorNoInput"
+        type="text"
+        placeholder="請先掃描住戶門號 QR code（例如：K000-02）"
+        autocomplete="off"
+        oninput="onDoorNoInputChange()"
+      />
     </div>
 
     <div class="field-group">
       <label for="depositInput" class="field-label">2. 登計包裹數</label>
       <div class="stepper">
         <button type="button" class="step-btn" onclick="changeCount('depositInput', -1)">-</button>
-        <input id="depositInput" type="number" min="0" step="1" value="1" inputmode="numeric" />
+        <input id="depositInput" type="number" min="0" step="1" value="0" inputmode="numeric" oninput="syncActionButtons()" />
         <button type="button" class="step-btn" onclick="changeCount('depositInput', 1)">+</button>
       </div>
     </div>
@@ -233,12 +273,14 @@
       <label for="pickupInput" class="field-label">3. 提領包裹數</label>
       <div class="stepper">
         <button type="button" class="step-btn" onclick="changeCount('pickupInput', -1)">-</button>
-        <input id="pickupInput" type="number" min="0" step="1" value="0" inputmode="numeric" />
+        <input id="pickupInput" type="number" min="0" step="1" value="0" inputmode="numeric" oninput="syncActionButtons()" />
         <button type="button" class="step-btn" onclick="changeCount('pickupInput', 1)">+</button>
       </div>
     </div>
 
-    <button id="submitBtn" type="button" class="btn-primary" onclick="submitParcelAction()">送出登記</button>
+    <button id="submitBtn" type="button" class="btn-primary" onclick="submitParcelAction()" disabled>
+      請選擇住戶門號QRcode
+    </button>
 
     <div id="msgBanner" class="message-banner"></div>
     <div id="photoStatus" class="photo-note"></div>
@@ -254,6 +296,9 @@
     let scanRafId = null;
     let isScanning = false;
     let hasScannedCurrentQr = false;
+    let hasPhotoForCurrentDoor = false;
+    let isSubmitting = false;
+    let isUploadingPhoto = false;
     let barcodeDetector = null;
     const decodeCanvas = document.createElement('canvas');
     const decodeCtx = decodeCanvas.getContext('2d', { willReadFrequently: true });
@@ -274,11 +319,60 @@
       document.getElementById('photoStatus').textContent = text;
     }
 
+    function getCounts() {
+      const depositCount = Math.max(0, parseInt(document.getElementById('depositInput').value, 10) || 0);
+      const pickupCount = Math.max(0, parseInt(document.getElementById('pickupInput').value, 10) || 0);
+      return { depositCount, pickupCount };
+    }
+
     function changeCount(inputId, delta) {
       const input = document.getElementById(inputId);
-      const current = parseInt(input.value, 10) || 0;
+      const current = Math.max(0, parseInt(input.value, 10) || 0);
       const next = Math.max(0, current + delta);
       input.value = String(next);
+      syncActionButtons();
+    }
+
+    function onDoorNoInputChange() {
+      // 若使用者手動修改門號，視為尚未針對此門號完成拍照
+      hasPhotoForCurrentDoor = false;
+      syncActionButtons();
+    }
+
+    // 依目前流程狀態更新「拍照按鈕」與「送出登記按鈕」的文字與綠底白字樣式
+    function syncActionButtons() {
+      const doorNo = document.getElementById('doorNoInput').value.trim();
+      const { depositCount, pickupCount } = getCounts();
+      const hasValidCount = (depositCount > 0 || pickupCount > 0);
+
+      const photoBtn = document.getElementById('photoBtn');
+      const submitBtn = document.getElementById('submitBtn');
+
+      if (!doorNo) {
+        photoBtn.textContent = '拍照上傳';
+        photoBtn.classList.remove('photo-ready');
+        photoBtn.disabled = true;
+
+        submitBtn.textContent = '請選擇住戶門號QRcode';
+        submitBtn.classList.remove('ready');
+        submitBtn.disabled = true;
+        return;
+      }
+
+      // 已取回住戶門號：拍照按鈕顯示「請為包裹拍照」綠底白字
+      photoBtn.textContent = isUploadingPhoto ? '照片上傳中...' : '請為包裹拍照';
+      photoBtn.classList.add('photo-ready');
+      photoBtn.disabled = isUploadingPhoto || isSubmitting;
+
+      if (hasPhotoForCurrentDoor && hasValidCount && !isSubmitting && !isUploadingPhoto) {
+        submitBtn.textContent = '送出登記';
+        submitBtn.classList.add('ready');
+        submitBtn.disabled = false;
+      } else {
+        submitBtn.textContent = '送出登記';
+        submitBtn.classList.remove('ready');
+        submitBtn.disabled = true;
+      }
     }
 
     // 台北時區 YYYYMMDDHHmm（例如 202612221621）
@@ -306,6 +400,7 @@
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         statusEl.textContent = '此瀏覽器不支援相機功能，請手動輸入住戶門號';
+        syncActionButtons();
         return;
       }
 
@@ -332,9 +427,11 @@
 
         isScanning = true;
         statusEl.textContent = '相機已啟動，請對準住戶門號 QR code';
+        syncActionButtons();
         scanLoop();
       } catch (err) {
         statusEl.textContent = '相機啟動失敗：' + (err.message || err);
+        syncActionButtons();
       }
     }
 
@@ -352,7 +449,11 @@
 
     async function restartCameraAndScan() {
       hasScannedCurrentQr = false;
+      hasPhotoForCurrentDoor = false;
+      document.getElementById('doorNoInput').value = '';
+      setPhotoStatus('');
       clearBanner();
+      syncActionButtons();
       await startCamera();
     }
 
@@ -397,9 +498,10 @@
       scanRafId = requestAnimationFrame(scanLoop);
     }
 
-    // QR code 辨識成功：僅帶入住戶門號並暫停掃描，等待使用者對準包裹／物件後手動拍照上傳
+    // QR code 辨識成功：帶入住戶門號並切換「請為包裹拍照」綠底白字
     function handleQrDetected(doorNo) {
       hasScannedCurrentQr = true;
+      hasPhotoForCurrentDoor = false;
       isScanning = false;
       if (scanRafId) {
         cancelAnimationFrame(scanRafId);
@@ -408,8 +510,9 @@
 
       document.getElementById('doorNoInput').value = doorNo;
       document.getElementById('qrStatus').textContent =
-        `已帶入 QR code 住戶門號：${doorNo}。請將鏡頭對準包裹或物件後按「拍照上傳」`;
-      setPhotoStatus('等待拍照：尚未拍攝包裹照片');
+        `已帶入 QR code 住戶門號：${doorNo}。請對準包裹後按「請為包裹拍照」，並確認登計／提領數量`;
+      setPhotoStatus('等待拍照：尚未完成包裹拍照');
+      syncActionButtons();
     }
 
     // 手動拍照上傳（沿用目前輸入框的住戶門號）
@@ -417,16 +520,27 @@
       const doorNo = document.getElementById('doorNoInput').value.trim();
       if (!doorNo) {
         setBanner('error', '請先掃描或輸入住戶門號再拍照');
+        syncActionButtons();
         return;
       }
+
+      isUploadingPhoto = true;
+      syncActionButtons();
+      clearBanner();
+
       try {
         setPhotoStatus('正在拍照並上傳至雲端硬碟...');
         const result = await captureAndUploadPhotoToDrive(doorNo);
+        hasPhotoForCurrentDoor = true;
         setPhotoStatus(`照片已上傳：${result.fileName}`);
-        setBanner('ok', `照片已上傳：${result.fileName}`);
+        setBanner('ok', `照片已上傳：${result.fileName}。請確認登計或提領數量後按「送出登記」。`);
       } catch (err) {
+        hasPhotoForCurrentDoor = false;
         setPhotoStatus(`照片上傳失敗：${err.message || err}`);
         setBanner('error', `拍照上傳失敗：${err.message || err}`);
+      } finally {
+        isUploadingPhoto = false;
+        syncActionButtons();
       }
     }
 
@@ -482,20 +596,26 @@
     // 送出包裹登記／提領至 GAS
     async function submitParcelAction() {
       const doorNo = document.getElementById('doorNoInput').value.trim();
-      const depositCount = parseInt(document.getElementById('depositInput').value, 10) || 0;
-      const pickupCount = parseInt(document.getElementById('pickupInput').value, 10) || 0;
-      const submitBtn = document.getElementById('submitBtn');
+      const { depositCount, pickupCount } = getCounts();
 
       if (!doorNo) {
-        setBanner('error', '請先掃描或輸入住戶門號');
+        setBanner('error', '請先掃描住戶門號 QR code');
+        syncActionButtons();
+        return;
+      }
+      if (!hasPhotoForCurrentDoor) {
+        setBanner('error', '請先完成「請為包裹拍照」再送出登記');
+        syncActionButtons();
         return;
       }
       if (depositCount === 0 && pickupCount === 0) {
         setBanner('error', '登計包裹數與提領包裹數不可同時為 0');
+        syncActionButtons();
         return;
       }
 
-      submitBtn.disabled = true;
+      isSubmitting = true;
+      syncActionButtons();
       clearBanner();
 
       try {
@@ -526,20 +646,29 @@
         }
 
         setBanner('ok', summaryText);
+
+        // 重設表單與流程狀態，回到等待掃描下一筆 QR code
+        document.getElementById('doorNoInput').value = '';
         document.getElementById('depositInput').value = '0';
         document.getElementById('pickupInput').value = '0';
         hasScannedCurrentQr = false;
+        hasPhotoForCurrentDoor = false;
         isScanning = true;
         document.getElementById('qrStatus').textContent = '請對準下一筆住戶門號 QR code';
+        syncActionButtons();
         scanLoop();
       } catch (err) {
         setBanner('error', `寫入失敗：${err.message || err}`);
       } finally {
-        submitBtn.disabled = false;
+        isSubmitting = false;
+        syncActionButtons();
       }
     }
 
-    window.addEventListener('DOMContentLoaded', startCamera);
+    window.addEventListener('DOMContentLoaded', () => {
+      syncActionButtons();
+      startCamera();
+    });
     window.addEventListener('beforeunload', stopCamera);
   </script>
 </body>
