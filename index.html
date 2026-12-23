@@ -67,11 +67,30 @@
       margin-bottom: 10px;
     }
 
-    video {
+    video,
+    #photoSnapshot {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
+    }
+
+    #photoSnapshot {
+      display: none;
+      position: relative;
+      z-index: 1;
+    }
+
+    .camera-box.frozen video {
+      display: none;
+    }
+
+    .camera-box.frozen #photoSnapshot {
+      display: block;
+    }
+
+    .camera-box.frozen .scan-guide {
+      display: none;
     }
 
     .scan-guide {
@@ -239,8 +258,9 @@
     <h1>住戶包裹登記與提領</h1>
     <div id="qrStatus" class="sub-status">正在啟動相機掃描 QR code...</div>
 
-    <div class="camera-box">
+    <div id="cameraBox" class="camera-box">
       <video id="previewVideo" playsinline autoplay muted></video>
+      <img id="photoSnapshot" alt="已拍攝的包裹照片" />
       <div class="scan-guide"></div>
     </div>
 
@@ -279,7 +299,7 @@
     </div>
 
     <button id="submitBtn" type="button" class="btn-primary" onclick="submitParcelAction()" disabled>
-      請選擇住戶門號QRcode
+      請掃描住戶門號QRcode
     </button>
 
     <div id="msgBanner" class="message-banner"></div>
@@ -319,6 +339,20 @@
       document.getElementById('photoStatus').textContent = text;
     }
 
+    function freezeCameraFrame(imageBase64) {
+      const img = document.getElementById('photoSnapshot');
+      const box = document.getElementById('cameraBox');
+      img.src = imageBase64;
+      box.classList.add('frozen');
+    }
+
+    function unfreezeCameraFrame() {
+      const img = document.getElementById('photoSnapshot');
+      const box = document.getElementById('cameraBox');
+      box.classList.remove('frozen');
+      img.removeAttribute('src');
+    }
+
     function getCounts() {
       const depositCount = Math.max(0, parseInt(document.getElementById('depositInput').value, 10) || 0);
       const pickupCount = Math.max(0, parseInt(document.getElementById('pickupInput').value, 10) || 0);
@@ -334,8 +368,9 @@
     }
 
     function onDoorNoInputChange() {
-      // 若使用者手動修改門號，視為尚未針對此門號完成拍照
+      // 若使用者手動修改門號，視為尚未針對此門號完成拍照，並解除凍結畫面
       hasPhotoForCurrentDoor = false;
+      unfreezeCameraFrame();
       syncActionButtons();
     }
 
@@ -353,7 +388,7 @@
         photoBtn.classList.remove('photo-ready');
         photoBtn.disabled = true;
 
-        submitBtn.textContent = '請選擇住戶門號QRcode';
+        submitBtn.textContent = '請掃描住戶門號QRcode';
         submitBtn.classList.remove('ready');
         submitBtn.disabled = true;
         return;
@@ -395,6 +430,7 @@
     // 啟動相機串流
     async function startCamera() {
       stopCamera();
+      unfreezeCameraFrame();
       const video = document.getElementById('previewVideo');
       const statusEl = document.getElementById('qrStatus');
 
@@ -453,6 +489,7 @@
       document.getElementById('doorNoInput').value = '';
       setPhotoStatus('');
       clearBanner();
+      unfreezeCameraFrame();
       syncActionButtons();
       await startCamera();
     }
@@ -502,6 +539,7 @@
     function handleQrDetected(doorNo) {
       hasScannedCurrentQr = true;
       hasPhotoForCurrentDoor = false;
+      unfreezeCameraFrame();
       isScanning = false;
       if (scanRafId) {
         cancelAnimationFrame(scanRafId);
@@ -515,7 +553,7 @@
       syncActionButtons();
     }
 
-    // 手動拍照上傳（沿用目前輸入框的住戶門號）
+    // 手動拍照上傳（沿用目前輸入框的住戶門號，完成後攝景框停留在剛拍好的照片）
     async function capturePhotoNow() {
       const doorNo = document.getElementById('doorNoInput').value.trim();
       if (!doorNo) {
@@ -530,10 +568,11 @@
 
       try {
         setPhotoStatus('正在拍照並上傳至雲端硬碟...');
-        const result = await captureAndUploadPhotoToDrive(doorNo);
+        const { imageBase64, uploadResult } = await captureAndUploadPhotoToDrive(doorNo);
         hasPhotoForCurrentDoor = true;
-        setPhotoStatus(`照片已上傳：${result.fileName}`);
-        setBanner('ok', `照片已上傳：${result.fileName}。請確認登計或提領數量後按「送出登記」。`);
+        freezeCameraFrame(imageBase64);
+        setPhotoStatus(`照片已上傳：${uploadResult.fileName}`);
+        setBanner('ok', `照片已上傳：${uploadResult.fileName}。請確認登計或提領數量後按「送出登記」。`);
       } catch (err) {
         hasPhotoForCurrentDoor = false;
         setPhotoStatus(`照片上傳失敗：${err.message || err}`);
@@ -590,7 +629,7 @@
       if (!res.ok || !data.ok) {
         throw new Error(data.error || '雲端硬碟照片上傳失敗');
       }
-      return data;
+      return { imageBase64, uploadResult: data };
     }
 
     // 送出包裹登記／提領至 GAS
@@ -647,12 +686,13 @@
 
         setBanner('ok', summaryText);
 
-        // 重設表單與流程狀態，回到等待掃描下一筆 QR code
+        // 重設表單與流程狀態，解除凍結並回到等待掃描下一筆 QR code
         document.getElementById('doorNoInput').value = '';
         document.getElementById('depositInput').value = '0';
         document.getElementById('pickupInput').value = '0';
         hasScannedCurrentQr = false;
         hasPhotoForCurrentDoor = false;
+        unfreezeCameraFrame();
         isScanning = true;
         document.getElementById('qrStatus').textContent = '請對準下一筆住戶門號 QR code';
         syncActionButtons();
