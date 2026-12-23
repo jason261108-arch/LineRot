@@ -288,9 +288,11 @@
       <input
         id="doorNoInput"
         type="text"
-        placeholder="請先掃描住戶門號 QR code（例如：K000-02）"
+        placeholder="請先掃描住戶門號 QR code（例如：k000-02）"
         autocomplete="off"
+        onfocus="onDoorNoFocus()"
         oninput="onDoorNoInputChange()"
+        onblur="onDoorNoBlur()"
       />
     </div>
 
@@ -338,6 +340,52 @@
 
     const decodeCanvas = document.createElement('canvas');
     const decodeCtx = decodeCanvas.getContext('2d', { willReadFrequently: true });
+
+    // 僅供前端顯示用：解析 [A-Za-z][3碼數字]-[2碼數字] 為地址提示，不影響儲存與上傳格式
+    function formatDoorDisplayText(rawDoorNo) {
+      const raw = String(rawDoorNo || '').trim();
+      const match = /^([A-Za-z])(\d{3})-(\d{2})$/.exec(raw);
+      if (!match) {
+        return raw;
+      }
+
+      const laneNum = parseInt(match[2], 10);
+      const noNum = parseInt(match[3], 10);
+
+      if (laneNum === 0) {
+        return `${raw} (新竹市墩豐路 ${noNum}號)`;
+      }
+      return `${raw}(新竹市墩豐路 ${laneNum}巷${noNum}號)`;
+    }
+
+    function setRawDoorNo(rawDoorNo) {
+      const input = document.getElementById('doorNoInput');
+      const cleaned = String(rawDoorNo || '').trim();
+      input.dataset.rawDoorNo = cleaned;
+      input.value = document.activeElement === input ? cleaned : formatDoorDisplayText(cleaned);
+    }
+
+    function getRawDoorNo() {
+      const input = document.getElementById('doorNoInput');
+      if (document.activeElement === input) {
+        return String(input.value || '').trim();
+      }
+      return String(input.dataset.rawDoorNo || input.value || '').trim();
+    }
+
+    function onDoorNoFocus() {
+      const input = document.getElementById('doorNoInput');
+      const raw = String(input.dataset.rawDoorNo || '').trim();
+      if (raw) {
+        input.value = raw;
+      }
+    }
+
+    function onDoorNoBlur() {
+      const input = document.getElementById('doorNoInput');
+      const raw = String(input.value || '').trim();
+      setRawDoorNo(raw);
+    }
 
     function setBanner(type, text) {
       const el = document.getElementById('msgBanner');
@@ -394,7 +442,10 @@
     }
 
     function onDoorNoInputChange() {
-      const currentDoor = document.getElementById('doorNoInput').value.trim();
+      const input = document.getElementById('doorNoInput');
+      const currentDoor = String(input.value || '').trim();
+      input.dataset.rawDoorNo = currentDoor;
+
       if (pendingPhotoDoorNo && currentDoor !== pendingPhotoDoorNo) {
         clearPendingPhoto();
         setPhotoStatus('門號已變更，請重新為包裹拍照');
@@ -403,7 +454,7 @@
     }
 
     function handleGuideBtnClick() {
-      const doorNo = document.getElementById('doorNoInput').value.trim();
+      const doorNo = getRawDoorNo();
       if (!doorNo || isSubmitting) return;
 
       const hasPhotoReady = Boolean(pendingPhotoBase64 && pendingPhotoDoorNo === doorNo);
@@ -419,7 +470,7 @@
     }
 
     function syncActionButtons() {
-      const doorNo = document.getElementById('doorNoInput').value.trim();
+      const doorNo = getRawDoorNo();
       const { depositCount, pickupCount } = getCounts();
       const hasValidCount = (depositCount > 0 || pickupCount > 0);
       const hasPhotoReady = Boolean(pendingPhotoBase64 && pendingPhotoDoorNo === doorNo);
@@ -531,7 +582,7 @@
     async function restartCameraAndScan() {
       hasScannedCurrentQr = false;
       clearPendingPhoto();
-      document.getElementById('doorNoInput').value = '';
+      setRawDoorNo('');
       setPhotoStatus('');
       clearBanner();
       syncActionButtons();
@@ -587,13 +638,13 @@
         scanRafId = null;
       }
 
-      document.getElementById('doorNoInput').value = doorNo;
-      setPhotoStatus(`已帶入 QR code 住戶門號：${doorNo}。請對準包裹後按「請為包裹拍照」`);
+      setRawDoorNo(doorNo);
+      setPhotoStatus(`已帶入 QR code 住戶門號：${formatDoorDisplayText(doorNo)}。請對準包裹後按「請為包裹拍照」`);
       syncActionButtons();
     }
 
     function capturePhotoLocal() {
-      const doorNo = document.getElementById('doorNoInput').value.trim();
+      const doorNo = getRawDoorNo();
       const video = document.getElementById('previewVideo');
 
       if (!doorNo) {
@@ -658,7 +709,7 @@
     }
 
     async function submitParcelAction() {
-      const doorNo = document.getElementById('doorNoInput').value.trim();
+      const doorNo = getRawDoorNo();
       const { depositCount, pickupCount } = getCounts();
 
       if (!doorNo) {
@@ -719,7 +770,7 @@
         setBanner('ok', summaryText);
         setPhotoStatus(`已上傳：${photoResult.fileName}`);
 
-        document.getElementById('doorNoInput').value = '';
+        setRawDoorNo('');
         document.getElementById('depositInput').value = '0';
         document.getElementById('pickupInput').value = '0';
         hasScannedCurrentQr = false;
