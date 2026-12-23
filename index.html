@@ -67,30 +67,29 @@
       margin-bottom: 10px;
     }
 
-    video,
-    #photoSnapshot {
+    video {
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
-    }
-
-    #photoSnapshot {
-      display: none;
-      position: relative;
       z-index: 1;
     }
 
-    .camera-box.frozen video {
+    #snapshotCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
       display: none;
+      z-index: 2;
+      background: #111827;
     }
 
-    .camera-box.frozen #photoSnapshot {
+    .camera-box.frozen #snapshotCanvas {
       display: block;
-    }
-
-    .camera-box.frozen .scan-guide {
-      display: none;
     }
 
     .scan-guide {
@@ -100,6 +99,11 @@
       border-radius: 10px;
       pointer-events: none;
       box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.25);
+      z-index: 3;
+    }
+
+    .camera-box.frozen .scan-guide {
+      display: none;
     }
 
     .toolbar {
@@ -260,12 +264,12 @@
 
     <div id="cameraBox" class="camera-box">
       <video id="previewVideo" playsinline autoplay muted></video>
-      <img id="photoSnapshot" alt="已拍攝的包裹照片" />
+      <canvas id="snapshotCanvas" width="640" height="480"></canvas>
       <div class="scan-guide"></div>
     </div>
 
     <div class="toolbar">
-      <button id="photoBtn" type="button" class="btn-sm" onclick="capturePhotoNow()" disabled>拍照上傳</button>
+      <button id="photoBtn" type="button" class="btn-sm" onclick="capturePhotoLocal()" disabled>拍照上傳</button>
       <button type="button" class="btn-outline" onclick="restartCameraAndScan()">重新啟動相機</button>
     </div>
 
@@ -316,10 +320,12 @@
     let scanRafId = null;
     let isScanning = false;
     let hasScannedCurrentQr = false;
-    let hasPhotoForCurrentDoor = false;
+    let pendingPhotoBase64 = '';
+    let pendingPhotoTimestamp = '';
+    let pendingPhotoDoorNo = '';
     let isSubmitting = false;
-    let isUploadingPhoto = false;
     let barcodeDetector = null;
+
     const decodeCanvas = document.createElement('canvas');
     const decodeCtx = decodeCanvas.getContext('2d', { willReadFrequently: true });
 
@@ -339,18 +345,28 @@
       document.getElementById('photoStatus').textContent = text;
     }
 
-    function freezeCameraFrame(imageBase64) {
-      const img = document.getElementById('photoSnapshot');
-      const box = document.getElementById('cameraBox');
-      img.src = imageBase64;
-      box.classList.add('frozen');
+    function freezeCameraCanvas(video, sx, sy, sw, sh) {
+      const snapCanvas = document.getElementById('snapshotCanvas');
+      const snapCtx = snapCanvas.getContext('2d');
+      snapCanvas.width = 640;
+      snapCanvas.height = 480;
+      snapCtx.clearRect(0, 0, 640, 480);
+      snapCtx.drawImage(video, sx, sy, sw, sh, 0, 0, 640, 480);
+      document.getElementById('cameraBox').classList.add('frozen');
     }
 
-    function unfreezeCameraFrame() {
-      const img = document.getElementById('photoSnapshot');
-      const box = document.getElementById('cameraBox');
-      box.classList.remove('frozen');
-      img.removeAttribute('src');
+    function unfreezeCameraCanvas() {
+      const snapCanvas = document.getElementById('snapshotCanvas');
+      const snapCtx = snapCanvas.getContext('2d');
+      snapCtx.clearRect(0, 0, snapCanvas.width, snapCanvas.height);
+      document.getElementById('cameraBox').classList.remove('frozen');
+    }
+
+    function clearPendingPhoto() {
+      pendingPhotoBase64 = '';
+      pendingPhotoTimestamp = '';
+      pendingPhotoDoorNo = '';
+      unfreezeCameraCanvas();
     }
 
     function getCounts() {
@@ -368,17 +384,20 @@
     }
 
     function onDoorNoInputChange() {
-      // 若使用者手動修改門號，視為尚未針對此門號完成拍照，並解除凍結畫面
-      hasPhotoForCurrentDoor = false;
-      unfreezeCameraFrame();
+      const currentDoor = document.getElementById('doorNoInput').value.trim();
+      if (pendingPhotoDoorNo && currentDoor !== pendingPhotoDoorNo) {
+        clearPendingPhoto();
+        setPhotoStatus('門號已變更，請重新為包裹拍照');
+      }
       syncActionButtons();
     }
 
-    // 依目前流程狀態更新「拍照按鈕」與「送出登記按鈕」的文字與綠底白字樣式
+    // 依目前流程狀態更新「拍照按鈕」與「送出登記按鈕」
     function syncActionButtons() {
       const doorNo = document.getElementById('doorNoInput').value.trim();
       const { depositCount, pickupCount } = getCounts();
       const hasValidCount = (depositCount > 0 || pickupCount > 0);
+      const hasPhotoReady = Boolean(pendingPhotoBase64 && pendingPhotoDoorNo === doorNo);
 
       const photoBtn = document.getElementById('photoBtn');
       const submitBtn = document.getElementById('submitBtn');
@@ -394,12 +413,12 @@
         return;
       }
 
-      // 已取回住戶門號：拍照按鈕顯示「請為包裹拍照」綠底白字
-      photoBtn.textContent = isUploadingPhoto ? '照片上傳中...' : '請為包裹拍照';
+      // 已取回住戶門號：拍照按鈕顯示「請為包裹拍照」綠底白字（完成後可按此重拍）
+      photoBtn.textContent = hasPhotoReady ? '重新拍照' : '請為包裹拍照';
       photoBtn.classList.add('photo-ready');
-      photoBtn.disabled = isUploadingPhoto || isSubmitting;
+      photoBtn.disabled = isSubmitting;
 
-      if (hasPhotoForCurrentDoor && hasValidCount && !isSubmitting && !isUploadingPhoto) {
+      if (hasPhotoReady && hasValidCount && !isSubmitting) {
         submitBtn.textContent = '送出登記';
         submitBtn.classList.add('ready');
         submitBtn.disabled = false;
@@ -430,7 +449,7 @@
     // 啟動相機串流
     async function startCamera() {
       stopCamera();
-      unfreezeCameraFrame();
+      clearPendingPhoto();
       const video = document.getElementById('previewVideo');
       const statusEl = document.getElementById('qrStatus');
 
@@ -485,11 +504,10 @@
 
     async function restartCameraAndScan() {
       hasScannedCurrentQr = false;
-      hasPhotoForCurrentDoor = false;
+      clearPendingPhoto();
       document.getElementById('doorNoInput').value = '';
       setPhotoStatus('');
       clearBanner();
-      unfreezeCameraFrame();
       syncActionButtons();
       await startCamera();
     }
@@ -535,11 +553,10 @@
       scanRafId = requestAnimationFrame(scanLoop);
     }
 
-    // QR code 辨識成功：帶入住戶門號並切換「請為包裹拍照」綠底白字
+    // QR code 辨識成功：帶入住戶門號並停止 QR 掃描，等待拍照
     function handleQrDetected(doorNo) {
       hasScannedCurrentQr = true;
-      hasPhotoForCurrentDoor = false;
-      unfreezeCameraFrame();
+      clearPendingPhoto();
       isScanning = false;
       if (scanRafId) {
         cancelAnimationFrame(scanRafId);
@@ -548,52 +565,25 @@
 
       document.getElementById('doorNoInput').value = doorNo;
       document.getElementById('qrStatus').textContent =
-        `已帶入 QR code 住戶門號：${doorNo}。請對準包裹後按「請為包裹拍照」，並確認登計／提領數量`;
+        `已帶入 QR code 住戶門號：${doorNo}。請對準包裹後按「請為包裹拍照」`;
       setPhotoStatus('等待拍照：尚未完成包裹拍照');
       syncActionButtons();
     }
 
-    // 手動拍照上傳（沿用目前輸入框的住戶門號，完成後攝景框停留在剛拍好的照片）
-    async function capturePhotoNow() {
+    // 僅在本機擷取 640x480 並凍結攝景框（等待確認登計／提領數量後再於送出時上傳）
+    function capturePhotoLocal() {
       const doorNo = document.getElementById('doorNoInput').value.trim();
+      const video = document.getElementById('previewVideo');
+
       if (!doorNo) {
-        setBanner('error', '請先掃描或輸入住戶門號再拍照');
+        setBanner('error', '請先掃描住戶門號 QR code');
         syncActionButtons();
         return;
       }
-
-      isUploadingPhoto = true;
-      syncActionButtons();
-      clearBanner();
-
-      try {
-        setPhotoStatus('正在拍照並上傳至雲端硬碟...');
-        const { imageBase64, uploadResult } = await captureAndUploadPhotoToDrive(doorNo);
-        hasPhotoForCurrentDoor = true;
-        freezeCameraFrame(imageBase64);
-        setPhotoStatus(`照片已上傳：${uploadResult.fileName}`);
-        setBanner('ok', `照片已上傳：${uploadResult.fileName}。請確認登計或提領數量後按「送出登記」。`);
-      } catch (err) {
-        hasPhotoForCurrentDoor = false;
-        setPhotoStatus(`照片上傳失敗：${err.message || err}`);
-        setBanner('error', `拍照上傳失敗：${err.message || err}`);
-      } finally {
-        isUploadingPhoto = false;
-        syncActionButtons();
-      }
-    }
-
-    // 擷取 640x480 JPEG 並透過 GAS 上傳至雲端硬碟目錄
-    async function captureAndUploadPhotoToDrive(doorNo) {
-      const video = document.getElementById('previewVideo');
       if (!video || video.readyState < 2) {
-        throw new Error('相機畫面尚未就緒');
+        setBanner('error', '相機畫面尚未就緒，請稍候或按重新啟動相機');
+        return;
       }
-
-      const canvas = document.createElement('canvas');
-      canvas.width = 640;
-      canvas.height = 480;
-      const ctx = canvas.getContext('2d');
 
       const vw = video.videoWidth || 640;
       const vh = video.videoHeight || 480;
@@ -609,11 +599,27 @@
         sy = (vh - sh) / 2;
       }
 
+      const canvas = document.createElement('canvas');
+      canvas.width = 640;
+      canvas.height = 480;
+      const ctx = canvas.getContext('2d');
       ctx.drawImage(video, sx, sy, sw, sh, 0, 0, 640, 480);
 
-      const imageBase64 = canvas.toDataURL('image/jpeg', 0.85);
-      const timestamp = getTaipeiTimestampYYYYMMDDHHmm();
+      pendingPhotoBase64 = canvas.toDataURL('image/jpeg', 0.85);
+      pendingPhotoTimestamp = getTaipeiTimestampYYYYMMDDHHmm();
+      pendingPhotoDoorNo = doorNo;
 
+      // 攝景框停留在剛剛拍好的畫面
+      freezeCameraCanvas(video, sx, sy, sw, sh);
+
+      const expectedFileName = `${doorNo}_${pendingPhotoTimestamp}.jpg`;
+      setPhotoStatus(`已暫存照片（待送出上傳）：${expectedFileName}`);
+      clearBanner();
+      syncActionButtons();
+    }
+
+    // 上傳暫存的 640x480 JPEG 至 GAS 指定的 Google 雲端硬碟目錄
+    async function uploadPendingPhotoToDrive(doorNo, timestamp, imageBase64) {
       const res = await fetch(GAS_EXEC_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -629,10 +635,10 @@
       if (!res.ok || !data.ok) {
         throw new Error(data.error || '雲端硬碟照片上傳失敗');
       }
-      return { imageBase64, uploadResult: data };
+      return data;
     }
 
-    // 送出包裹登記／提領至 GAS
+    // 確認有登計或提領數量後：先上傳照片至雲端硬碟，再送出包裹登記／提領至 GAS
     async function submitParcelAction() {
       const doorNo = document.getElementById('doorNoInput').value.trim();
       const { depositCount, pickupCount } = getCounts();
@@ -642,7 +648,7 @@
         syncActionButtons();
         return;
       }
-      if (!hasPhotoForCurrentDoor) {
+      if (!pendingPhotoBase64 || pendingPhotoDoorNo !== doorNo) {
         setBanner('error', '請先完成「請為包裹拍照」再送出登記');
         syncActionButtons();
         return;
@@ -658,6 +664,13 @@
       clearBanner();
 
       try {
+        setPhotoStatus(`正在上傳照片：${doorNo}_${pendingPhotoTimestamp}.jpg ...`);
+        const photoResult = await uploadPendingPhotoToDrive(
+          doorNo,
+          pendingPhotoTimestamp,
+          pendingPhotoBase64
+        );
+
         const res = await fetch(GAS_EXEC_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -676,6 +689,7 @@
 
         let summaryText =
           `登記成功！\n` +
+          `照片已上傳：${photoResult.fileName}\n` +
           `門號：${data.doorNo}\n` +
           `本次登計：${data.depositCount} 件／本次提領：${data.pickupCount} 件\n` +
           `目前未提領：${data.unclaimedCount} 件（已通知 ${data.notifiedCount} 位住戶）`;
@@ -685,20 +699,21 @@
         }
 
         setBanner('ok', summaryText);
+        setPhotoStatus(`已上傳：${photoResult.fileName}`);
 
         // 重設表單與流程狀態，解除凍結並回到等待掃描下一筆 QR code
         document.getElementById('doorNoInput').value = '';
         document.getElementById('depositInput').value = '0';
         document.getElementById('pickupInput').value = '0';
         hasScannedCurrentQr = false;
-        hasPhotoForCurrentDoor = false;
-        unfreezeCameraFrame();
+        clearPendingPhoto();
         isScanning = true;
         document.getElementById('qrStatus').textContent = '請對準下一筆住戶門號 QR code';
         syncActionButtons();
         scanLoop();
       } catch (err) {
-        setBanner('error', `寫入失敗：${err.message || err}`);
+        setBanner('error', `處理失敗：${err.message || err}`);
+        setPhotoStatus(`照片尚未完成送出：${doorNo}_${pendingPhotoTimestamp}.jpg`);
       } finally {
         isSubmitting = false;
         syncActionButtons();
