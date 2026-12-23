@@ -44,17 +44,9 @@
     }
 
     h1 {
-      margin: 0 0 6px;
+      margin: 0 0 12px;
       font-size: 20px;
       text-align: center;
-    }
-
-    .sub-status {
-      text-align: center;
-      font-size: 13px;
-      color: var(--muted);
-      min-height: 20px;
-      margin-bottom: 12px;
     }
 
     .camera-box {
@@ -64,7 +56,7 @@
       background: #111827;
       border-radius: 10px;
       overflow: hidden;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
     }
 
     video {
@@ -106,48 +98,49 @@
       display: none;
     }
 
-    .toolbar {
+    .action-row {
       display: flex;
       gap: 8px;
-      justify-content: flex-end;
       align-items: center;
       margin-bottom: 14px;
     }
 
-    .btn-sm {
-      padding: 8px 14px;
-      font-size: 13px;
-      font-weight: 600;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--disabled-bg);
-      color: var(--disabled-text);
-      cursor: pointer;
-    }
-
-    .btn-sm.photo-ready {
+    .btn-guide {
+      flex: 1;
+      height: 44px;
+      padding: 0 14px;
+      font-size: 15px;
+      font-weight: 700;
+      border-radius: 10px;
+      border: none;
       background: var(--primary);
-      border-color: var(--primary);
       color: #ffffff;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .btn-sm.photo-ready:hover:not(:disabled) {
+    .btn-guide:hover:not(:disabled) {
       background: var(--primary-hover);
     }
 
-    .btn-sm:disabled {
-      opacity: 0.75;
-      cursor: not-allowed;
+    .btn-guide:disabled {
+      cursor: default;
     }
 
     .btn-outline {
-      padding: 8px 12px;
+      height: 44px;
+      padding: 0 12px;
       font-size: 13px;
-      border-radius: 8px;
+      font-weight: 600;
+      border-radius: 10px;
       border: 1px solid var(--border);
-      background: #fff;
+      background: #ffffff;
       color: var(--secondary);
       cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .btn-outline:hover {
@@ -260,7 +253,6 @@
 <body>
   <div class="container">
     <h1>住戶包裹登記與提領</h1>
-    <div id="qrStatus" class="sub-status">正在啟動相機掃描 QR code...</div>
 
     <div id="cameraBox" class="camera-box">
       <video id="previewVideo" playsinline autoplay muted></video>
@@ -268,8 +260,10 @@
       <div class="scan-guide"></div>
     </div>
 
-    <div class="toolbar">
-      <button id="photoBtn" type="button" class="btn-sm" onclick="capturePhotoLocal()" disabled>拍照上傳</button>
+    <div class="action-row">
+      <button id="guideBtn" type="button" class="btn-guide" onclick="handleGuideBtnClick()" disabled>
+        請對準住戶門號QR Cord
+      </button>
       <button type="button" class="btn-outline" onclick="restartCameraAndScan()">重新啟動相機</button>
     </div>
 
@@ -392,20 +386,25 @@
       syncActionButtons();
     }
 
-    // 依目前流程狀態更新「拍照按鈕」與「送出登記按鈕」
+    function handleGuideBtnClick() {
+      const doorNo = document.getElementById('doorNoInput').value.trim();
+      if (!doorNo) return;
+      capturePhotoLocal();
+    }
+
+    // 依目前流程狀態更新「引導/拍照按鈕」與「送出登記按鈕」
     function syncActionButtons() {
       const doorNo = document.getElementById('doorNoInput').value.trim();
       const { depositCount, pickupCount } = getCounts();
       const hasValidCount = (depositCount > 0 || pickupCount > 0);
       const hasPhotoReady = Boolean(pendingPhotoBase64 && pendingPhotoDoorNo === doorNo);
 
-      const photoBtn = document.getElementById('photoBtn');
+      const guideBtn = document.getElementById('guideBtn');
       const submitBtn = document.getElementById('submitBtn');
 
       if (!doorNo) {
-        photoBtn.textContent = '拍照上傳';
-        photoBtn.classList.remove('photo-ready');
-        photoBtn.disabled = true;
+        guideBtn.textContent = '請對準住戶門號QR Cord';
+        guideBtn.disabled = true;
 
         submitBtn.textContent = '請掃描住戶門號QRcode';
         submitBtn.classList.remove('ready');
@@ -413,10 +412,8 @@
         return;
       }
 
-      // 已取回住戶門號：拍照按鈕顯示「請為包裹拍照」綠底白字（完成後可按此重拍）
-      photoBtn.textContent = hasPhotoReady ? '重新拍照' : '請為包裹拍照';
-      photoBtn.classList.add('photo-ready');
-      photoBtn.disabled = isSubmitting;
+      guideBtn.textContent = hasPhotoReady ? '重新拍照' : '請為包裹拍照';
+      guideBtn.disabled = isSubmitting;
 
       if (hasPhotoReady && hasValidCount && !isSubmitting) {
         submitBtn.textContent = '送出登記';
@@ -451,10 +448,9 @@
       stopCamera();
       clearPendingPhoto();
       const video = document.getElementById('previewVideo');
-      const statusEl = document.getElementById('qrStatus');
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        statusEl.textContent = '此瀏覽器不支援相機功能，請手動輸入住戶門號';
+        setPhotoStatus('此瀏覽器不支援相機功能，請手動輸入住戶門號');
         syncActionButtons();
         return;
       }
@@ -481,11 +477,11 @@
         }
 
         isScanning = true;
-        statusEl.textContent = '相機已啟動，請對準住戶門號 QR code';
+        setPhotoStatus('相機已啟動，請對準住戶門號 QR code');
         syncActionButtons();
         scanLoop();
       } catch (err) {
-        statusEl.textContent = '相機啟動失敗：' + (err.message || err);
+        setPhotoStatus('相機啟動失敗：' + (err.message || err));
         syncActionButtons();
       }
     }
@@ -564,9 +560,7 @@
       }
 
       document.getElementById('doorNoInput').value = doorNo;
-      document.getElementById('qrStatus').textContent =
-        `已帶入 QR code 住戶門號：${doorNo}。請對準包裹後按「請為包裹拍照」`;
-      setPhotoStatus('等待拍照：尚未完成包裹拍照');
+      setPhotoStatus(`已帶入 QR code 住戶門號：${doorNo}。請對準包裹後按「請為包裹拍照」`);
       syncActionButtons();
     }
 
@@ -609,7 +603,6 @@
       pendingPhotoTimestamp = getTaipeiTimestampYYYYMMDDHHmm();
       pendingPhotoDoorNo = doorNo;
 
-      // 攝景框停留在剛剛拍好的畫面
       freezeCameraCanvas(video, sx, sy, sw, sh);
 
       const expectedFileName = `${doorNo}_${pendingPhotoTimestamp}.jpg`;
@@ -701,14 +694,13 @@
         setBanner('ok', summaryText);
         setPhotoStatus(`已上傳：${photoResult.fileName}`);
 
-        // 重設表單與流程狀態，解除凍結並回到等待掃描下一筆 QR code
         document.getElementById('doorNoInput').value = '';
         document.getElementById('depositInput').value = '0';
         document.getElementById('pickupInput').value = '0';
         hasScannedCurrentQr = false;
         clearPendingPhoto();
         isScanning = true;
-        document.getElementById('qrStatus').textContent = '請對準下一筆住戶門號 QR code';
+        setPhotoStatus('請對準下一筆住戶門號 QR code');
         syncActionButtons();
         scanLoop();
       } catch (err) {
