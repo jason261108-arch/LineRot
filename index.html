@@ -211,7 +211,7 @@
     </div>
 
     <div class="toolbar">
-      <button type="button" class="btn-sm" onclick="capturePhotoNow()">手動拍照上傳</button>
+      <button type="button" class="btn-sm" onclick="capturePhotoNow()">拍照上傳</button>
       <button type="button" class="btn-sm" onclick="restartCameraAndScan()">重新啟動相機</button>
     </div>
 
@@ -253,7 +253,7 @@
     let mediaStream = null;
     let scanRafId = null;
     let isScanning = false;
-    let hasCapturedForCurrentQr = false;
+    let hasScannedCurrentQr = false;
     let barcodeDetector = null;
     const decodeCanvas = document.createElement('canvas');
     const decodeCtx = decodeCanvas.getContext('2d', { willReadFrequently: true });
@@ -351,7 +351,7 @@
     }
 
     async function restartCameraAndScan() {
-      hasCapturedForCurrentQr = false;
+      hasScannedCurrentQr = false;
       clearBanner();
       await startCamera();
     }
@@ -361,7 +361,7 @@
       if (!isScanning) return;
       const video = document.getElementById('previewVideo');
 
-      if (video.readyState >= 2 && !hasCapturedForCurrentQr) {
+      if (video.readyState >= 2 && !hasScannedCurrentQr) {
         let rawValue = '';
 
         if (barcodeDetector) {
@@ -389,7 +389,7 @@
         }
 
         if (rawValue) {
-          await handleQrDetected(rawValue);
+          handleQrDetected(rawValue);
           return;
         }
       }
@@ -397,23 +397,19 @@
       scanRafId = requestAnimationFrame(scanLoop);
     }
 
-    // QR code 辨識成功：帶入住戶門號 → 自動拍照（640x480）→ 上傳至雲端硬碟目錄
-    async function handleQrDetected(doorNo) {
-      hasCapturedForCurrentQr = true;
+    // QR code 辨識成功：僅帶入住戶門號並暫停掃描，等待使用者對準包裹／物件後手動拍照上傳
+    function handleQrDetected(doorNo) {
+      hasScannedCurrentQr = true;
       isScanning = false;
-
-      const doorInput = document.getElementById('doorNoInput');
-      doorInput.value = doorNo;
-      document.getElementById('qrStatus').textContent = `已帶入 QR code 住戶門號：${doorNo}，正在拍照上傳...`;
-
-      try {
-        const result = await captureAndUploadPhotoToDrive(doorNo);
-        setPhotoStatus(`照片已上傳：${result.fileName}`);
-        setBanner('ok', `已辨識門號 ${doorNo} 並上傳照片：${result.fileName}`);
-      } catch (err) {
-        setPhotoStatus(`照片上傳失敗：${err.message || err}`);
-        setBanner('error', `拍照上傳失敗：${err.message || err}`);
+      if (scanRafId) {
+        cancelAnimationFrame(scanRafId);
+        scanRafId = null;
       }
+
+      document.getElementById('doorNoInput').value = doorNo;
+      document.getElementById('qrStatus').textContent =
+        `已帶入 QR code 住戶門號：${doorNo}。請將鏡頭對準包裹或物件後按「拍照上傳」`;
+      setPhotoStatus('等待拍照：尚未拍攝包裹照片');
     }
 
     // 手動拍照上傳（沿用目前輸入框的住戶門號）
@@ -532,8 +528,9 @@
         setBanner('ok', summaryText);
         document.getElementById('depositInput').value = '0';
         document.getElementById('pickupInput').value = '0';
-        hasCapturedForCurrentQr = false;
+        hasScannedCurrentQr = false;
         isScanning = true;
+        document.getElementById('qrStatus').textContent = '請對準下一筆住戶門號 QR code';
         scanLoop();
       } catch (err) {
         setBanner('error', `寫入失敗：${err.message || err}`);
