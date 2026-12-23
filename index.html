@@ -358,11 +358,17 @@
       return `${raw}(新竹市墩豐路 ${laneNum}巷${noNum}號)`;
     }
 
-    function setRawDoorNo(rawDoorNo) {
+    function setRawDoorNo(rawDoorNo, forceFormatted = true) {
       const input = document.getElementById('doorNoInput');
       const cleaned = String(rawDoorNo || '').trim();
       input.dataset.rawDoorNo = cleaned;
-      input.value = document.activeElement === input ? cleaned : formatDoorDisplayText(cleaned);
+
+      if (forceFormatted && document.activeElement === input) {
+        input.blur();
+      }
+      input.value = (forceFormatted || document.activeElement !== input)
+        ? formatDoorDisplayText(cleaned)
+        : cleaned;
     }
 
     function getRawDoorNo() {
@@ -384,7 +390,7 @@
     function onDoorNoBlur() {
       const input = document.getElementById('doorNoInput');
       const raw = String(input.value || '').trim();
-      setRawDoorNo(raw);
+      setRawDoorNo(raw, true);
     }
 
     function setBanner(type, text) {
@@ -582,7 +588,7 @@
     async function restartCameraAndScan() {
       hasScannedCurrentQr = false;
       clearPendingPhoto();
-      setRawDoorNo('');
+      setRawDoorNo('', true);
       setPhotoStatus('');
       clearBanner();
       syncActionButtons();
@@ -638,7 +644,7 @@
         scanRafId = null;
       }
 
-      setRawDoorNo(doorNo);
+      setRawDoorNo(doorNo, true);
       setPhotoStatus(`已帶入 QR code 住戶門號：${formatDoorDisplayText(doorNo)}。請對準包裹後按「請為包裹拍照」`);
       syncActionButtons();
     }
@@ -770,7 +776,7 @@
         setBanner('ok', summaryText);
         setPhotoStatus(`已上傳：${photoResult.fileName}`);
 
-        setRawDoorNo('');
+        setRawDoorNo('', true);
         document.getElementById('depositInput').value = '0';
         document.getElementById('pickupInput').value = '0';
         hasScannedCurrentQr = false;
