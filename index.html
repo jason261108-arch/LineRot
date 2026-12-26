@@ -1,9 +1,20 @@
 <!DOCTYPE html>
+<!--
+  ============================================================================
+  [VERIFIED BASELINE / 最後驗證通過版本]
+  版本編號：v1.0.0-verified-ok
+  驗證狀態：程式 OK（可用於後續比對與回溯）
+  封存日期：2026-12-26
+  功能摘要：QR code 門號掃描、640x480 拍照凍結、灰底黑字「重新拍照」、
+            門號地址顯示格式化（保留原始門號送出）、jsQR 備援解碼、GAS 上傳與推播
+  ============================================================================
+-->
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>住戶包裹登記與提領</title>
+  <meta name="app-version" content="v1.0.0-verified-ok" />
+  <title>住戶包裹登記與提領 [v1.0.0-verified-ok]</title>
   <style>
     :root {
       --bg: #f4f6f8;
@@ -22,6 +33,7 @@
       --ok-text: #166534;
     }
 
+    /* 修正原貼文「- {」筆誤為萬用選取器「* {」，確保盒模型正常 */
     * {
       box-sizing: border-box;
     }
@@ -326,7 +338,9 @@
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 
   <script>
-    const GAS_EXEC_URL = 'https://script.google.com/macros/s/AKfycbxHXV2JztrGaZOsdyEIhLHeNw_HsVJVcmWobfc6c0LGtNtd9-SwWDXH4kxGcUIACgyR/exec';
+    // [版本標記] 最後驗證通過基準版本：v1.0.0-verified-ok
+    const APP_VERSION = 'v1.0.0-verified-ok';
+    const GAS_EXEC_URL = 'https://script.google.com/macros/s/AKfycbwEm9PsLbrv4WGKrz3ekOA6VFP9BTs4kc6UB6mr7hhkft9giLGhRUW7nLZEyny6Zrn_/exec';
 
     let mediaStream = null;
     let scanRafId = null;
@@ -796,6 +810,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+      console.info('[住戶包裹登記與提領] 已載入驗證版：', APP_VERSION);
       syncActionButtons();
       startCamera();
     });
