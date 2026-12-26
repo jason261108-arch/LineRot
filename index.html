@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>住戶包裹登記與提領</title>
   <style>
-    /* 色彩與版面變數 */
     :root {
       --bg: #f4f6f8;
       --card: #ffffff;
@@ -23,7 +22,9 @@
       --ok-text: #166534;
     }
 
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
 
     body {
       margin: 0;
@@ -42,9 +43,12 @@
       box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
     }
 
-    h1 { margin: 0 0 12px; font-size: 20px; text-align: center; }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 20px;
+      text-align: center;
+    }
 
-    /* 相機預覽與凍結快照區塊 */
     .camera-box {
       position: relative;
       width: 100%;
@@ -76,9 +80,10 @@
       background: #111827;
     }
 
-    .camera-box.frozen #snapshotCanvas { display: block; }
+    .camera-box.frozen #snapshotCanvas {
+      display: block;
+    }
 
-    /* 掃描對準框 */
     .scan-guide {
       position: absolute;
       inset: 14%;
@@ -89,11 +94,17 @@
       z-index: 3;
     }
 
-    .camera-box.frozen .scan-guide { display: none; }
+    .camera-box.frozen .scan-guide {
+      display: none;
+    }
 
-    .action-row { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; }
+    .action-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
 
-    /* 引導／拍照／重新拍照按鈕樣式 */
     .btn-guide {
       flex: 1;
       height: 44px;
@@ -112,9 +123,10 @@
       appearance: none;
     }
 
-    .btn-guide:hover:not(:disabled) { background-color: var(--primary-hover); }
+    .btn-guide:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+    }
 
-    /* 重新拍照狀態：灰底黑字 */
     .btn-guide.retake,
     .btn-guide.retake:disabled {
       background-color: #d1d5db;
@@ -124,8 +136,14 @@
       cursor: pointer;
     }
 
-    .btn-guide.retake:hover:not(:disabled) { background-color: #9ca3af; color: #000000; }
-    .btn-guide:disabled { cursor: default; }
+    .btn-guide.retake:hover:not(:disabled) {
+      background-color: #9ca3af;
+      color: #000000;
+    }
+
+    .btn-guide:disabled {
+      cursor: default;
+    }
 
     .btn-outline {
       height: 44px;
@@ -141,10 +159,20 @@
       flex-shrink: 0;
     }
 
-    .btn-outline:hover { background: #f9fafb; }
+    .btn-outline:hover {
+      background: #f9fafb;
+    }
 
-    .field-group { margin-bottom: 14px; }
-    .field-label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    .field-group {
+      margin-bottom: 14px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
 
     input[type="text"],
     input[type="number"] {
@@ -157,9 +185,15 @@
       text-align: center;
     }
 
-    input[type="text"] { text-align: left; }
+    input[type="text"] {
+      text-align: left;
+    }
 
-    .stepper { display: flex; align-items: center; gap: 8px; }
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
 
     .step-btn {
       width: 46px;
@@ -190,8 +224,13 @@
       cursor: pointer;
     }
 
-    .btn-primary.ready:hover:not(:disabled) { background-color: var(--primary-hover); }
-    .btn-primary:disabled { cursor: not-allowed; }
+    .btn-primary.ready:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+    }
+
+    .btn-primary:disabled {
+      cursor: not-allowed;
+    }
 
     .message-banner {
       margin-top: 12px;
@@ -203,25 +242,40 @@
       white-space: pre-line;
     }
 
-    .message-banner.show { display: block; }
-    .message-banner.error { background: var(--err-bg); color: var(--err-text); border: 1px solid #fecaca; }
-    .message-banner.ok { background: var(--ok-bg); color: var(--ok-text); border: 1px solid #bbf7d0; }
+    .message-banner.show {
+      display: block;
+    }
 
-    .photo-note { margin-top: 8px; font-size: 12px; color: var(--muted); word-break: break-all; }
+    .message-banner.error {
+      background: var(--err-bg);
+      color: var(--err-text);
+      border: 1px solid #fecaca;
+    }
+
+    .message-banner.ok {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border: 1px solid #bbf7d0;
+    }
+
+    .photo-note {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      word-break: break-all;
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <h1>住戶包裹登記與提領</h1>
 
-    <!-- 相機畫面與快照凍結容器 -->
     <div id="cameraBox" class="camera-box">
       <video id="previewVideo" playsinline autoplay muted></video>
       <canvas id="snapshotCanvas" width="640" height="480"></canvas>
       <div class="scan-guide"></div>
     </div>
 
-    <!-- 流程引導按鈕與相機重啟按鈕 -->
     <div class="action-row">
       <button id="guideBtn" type="button" class="btn-guide" onclick="handleGuideBtnClick()" disabled>
         請對準住戶門號QR Cord
@@ -229,7 +283,6 @@
       <button type="button" class="btn-outline" onclick="restartCameraAndScan()">重新啟動相機</button>
     </div>
 
-    <!-- 1. 住戶門號（顯示格式化地址提示，底層保留原始門號） -->
     <div class="field-group">
       <label for="doorNoInput" class="field-label">1. 住戶門號</label>
       <input
@@ -243,7 +296,6 @@
       />
     </div>
 
-    <!-- 2. 登計包裹數 -->
     <div class="field-group">
       <label for="depositInput" class="field-label">2. 登計包裹數</label>
       <div class="stepper">
@@ -253,7 +305,6 @@
       </div>
     </div>
 
-    <!-- 3. 提領包裹數 -->
     <div class="field-group">
       <label for="pickupInput" class="field-label">3. 提領包裹數</label>
       <div class="stepper">
@@ -263,7 +314,6 @@
       </div>
     </div>
 
-    <!-- 送出登記按鈕 -->
     <button id="submitBtn" type="button" class="btn-primary" onclick="submitParcelAction()" disabled>
       請掃描住戶門號QRcode
     </button>
@@ -276,10 +326,8 @@
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 
   <script>
-    // GAS Web App 端點網址
-    const GAS_EXEC_URL = 'https://script.google.com/macros/s/AKfycbzoKpfP70BTdeY-QbPvOhP29yMmRXBEO6ohwnmnIyV-O8tEkB78dUAAkJMsPUQQ1uP-/exec';
+    const GAS_EXEC_URL = 'https://script.google.com/macros/s/AKfycbwLDjhbZsP22OW8EyUGsOmyEw7rFGT75flq_tDh38FQf6_QkfEp_X-NZw_Amo3qN-w6/exec';
 
-    // 相機、掃描與暫存照片狀態變數
     let mediaStream = null;
     let scanRafId = null;
     let isScanning = false;
@@ -290,7 +338,6 @@
     let isSubmitting = false;
     let barcodeDetector = null;
 
-    // 離線解碼用畫布
     const decodeCanvas = document.createElement('canvas');
     const decodeCtx = decodeCanvas.getContext('2d', { willReadFrequently: true });
 
@@ -298,66 +345,70 @@
     function formatDoorDisplayText(rawDoorNo) {
       const raw = String(rawDoorNo || '').trim();
       const match = /^([A-Za-z])(\d{3})-(\d{2})$/.exec(raw);
-      if (!match) return raw;
+      if (!match) {
+        return raw;
+      }
 
       const laneNum = parseInt(match[2], 10);
       const noNum = parseInt(match[3], 10);
 
-      if (laneNum === 0) return `${raw} (墩豐路 ${noNum}號)`;
-      return `${raw}(墩豐路 ${laneNum}巷${noNum}號)`;
+      if (laneNum === 0) {
+        return `${raw} (新竹市墩豐路 ${noNum}號)`;
+      }
+      return `${raw}(新竹市墩豐路 ${laneNum}巷${noNum}號)`;
     }
 
-    // 寫入原始門號至 dataset，非聚焦時顯示格式化字串
     function setRawDoorNo(rawDoorNo, forceFormatted = true) {
       const input = document.getElementById('doorNoInput');
       const cleaned = String(rawDoorNo || '').trim();
       input.dataset.rawDoorNo = cleaned;
 
-      if (forceFormatted && document.activeElement === input) input.blur();
+      if (forceFormatted && document.activeElement === input) {
+        input.blur();
+      }
       input.value = (forceFormatted || document.activeElement !== input)
         ? formatDoorDisplayText(cleaned)
         : cleaned;
     }
 
-    // 取得實際用於比對、檔名與送出的原始門號
     function getRawDoorNo() {
       const input = document.getElementById('doorNoInput');
-      if (document.activeElement === input) return String(input.value || '').trim();
+      if (document.activeElement === input) {
+        return String(input.value || '').trim();
+      }
       return String(input.dataset.rawDoorNo || input.value || '').trim();
     }
 
-    // 門號輸入框取得焦點時切回原始門號，方便手動修改
     function onDoorNoFocus() {
       const input = document.getElementById('doorNoInput');
       const raw = String(input.dataset.rawDoorNo || '').trim();
-      if (raw) input.value = raw;
+      if (raw) {
+        input.value = raw;
+      }
     }
 
-    // 門號輸入框離開焦點時套用顯示格式
     function onDoorNoBlur() {
-      setRawDoorNo(String(document.getElementById('doorNoInput').value || '').trim(), true);
+      const input = document.getElementById('doorNoInput');
+      const raw = String(input.value || '').trim();
+      setRawDoorNo(raw, true);
     }
 
-    // 顯示狀態訊息橫幅
     function setBanner(type, text) {
       const el = document.getElementById('msgBanner');
       el.className = 'message-banner show ' + type;
       el.textContent = text;
     }
 
-    // 清除狀態訊息橫幅
     function clearBanner() {
       const el = document.getElementById('msgBanner');
       el.className = 'message-banner';
       el.textContent = '';
     }
 
-    // 更新照片狀態提示文字
     function setPhotoStatus(text) {
       document.getElementById('photoStatus').textContent = text;
     }
 
-    // 凍結攝景框並繪製 640x480 快照
     function freezeCameraCanvas(video, sx, sy, sw, sh) {
       const snapCanvas = document.getElementById('snapshotCanvas');
       const snapCtx = snapCanvas.getContext('2d');
@@ -368,7 +419,6 @@
       document.getElementById('cameraBox').classList.add('frozen');
     }
 
-    // 解除攝景框凍結
     function unfreezeCameraCanvas() {
       const snapCanvas = document.getElementById('snapshotCanvas');
       const snapCtx = snapCanvas.getContext('2d');
@@ -376,7 +426,6 @@
       document.getElementById('cameraBox').classList.remove('frozen');
     }
 
-    // 清除暫存照片與快照
     function clearPendingPhoto() {
       pendingPhotoBase64 = '';
       pendingPhotoTimestamp = '';
@@ -384,27 +433,25 @@
       unfreezeCameraCanvas();
     }
 
-    // 讀取登計與提領數量
     function getCounts() {
-      return {
-        depositCount: Math.max(0, parseInt(document.getElementById('depositInput').value, 10) || 0),
-        pickupCount: Math.max(0, parseInt(document.getElementById('pickupInput').value, 10) || 0)
-      };
+      const depositCount = Math.max(0, parseInt(document.getElementById('depositInput').value, 10) || 0);
+      const pickupCount = Math.max(0, parseInt(document.getElementById('pickupInput').value, 10) || 0);
+      return { depositCount, pickupCount };
     }
 
-    // 增減包裹數量
     function changeCount(inputId, delta) {
       const input = document.getElementById(inputId);
-      const next = Math.max(0, (parseInt(input.value, 10) || 0) + delta);
+      const current = Math.max(0, parseInt(input.value, 10) || 0);
+      const next = Math.max(0, current + delta);
       input.value = String(next);
       syncActionButtons();
     }
 
-    // 手動修改門號時檢查是否需要清除暫存照片
     function onDoorNoInputChange() {
       const input = document.getElementById('doorNoInput');
       const currentDoor = String(input.value || '').trim();
       input.dataset.rawDoorNo = currentDoor;
+
       if (pendingPhotoDoorNo && currentDoor !== pendingPhotoDoorNo) {
         clearPendingPhoto();
         setPhotoStatus('門號已變更，請重新為包裹拍照');
@@ -412,10 +459,10 @@
       syncActionButtons();
     }
 
-    // 處理引導按鈕點擊（拍照 或 重新拍照）
     function handleGuideBtnClick() {
       const doorNo = getRawDoorNo();
       if (!doorNo || isSubmitting) return;
+
       const hasPhotoReady = Boolean(pendingPhotoBase64 && pendingPhotoDoorNo === doorNo);
       if (hasPhotoReady) {
         clearPendingPhoto();
@@ -424,15 +471,16 @@
         syncActionButtons();
         return;
       }
+
       capturePhotoLocal();
     }
 
-    // 依狀態機同步引導按鈕與送出按鈕文字與樣式
     function syncActionButtons() {
       const doorNo = getRawDoorNo();
       const { depositCount, pickupCount } = getCounts();
       const hasValidCount = (depositCount > 0 || pickupCount > 0);
       const hasPhotoReady = Boolean(pendingPhotoBase64 && pendingPhotoDoorNo === doorNo);
+
       const guideBtn = document.getElementById('guideBtn');
       const submitBtn = document.getElementById('submitBtn');
 
@@ -440,6 +488,7 @@
         guideBtn.textContent = '請對準住戶門號QR Cord';
         guideBtn.classList.remove('retake');
         guideBtn.disabled = true;
+
         submitBtn.textContent = '請掃描住戶門號QRcode';
         submitBtn.classList.remove('ready');
         submitBtn.disabled = true;
@@ -466,38 +515,54 @@
       }
     }
 
-    // 取得台北時區 YYYYMMDDHHmm 時間戳
     function getTaipeiTimestampYYYYMMDDHHmm() {
       const parts = new Intl.DateTimeFormat('en-CA', {
         timeZone: 'Asia/Taipei',
-        year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', hour12: false
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
       }).formatToParts(new Date());
+
       const map = {};
       for (const p of parts) map[p.type] = p.value;
       return `${map.year}${map.month}${map.day}${map.hour}${map.minute}`;
     }
 
-    // 啟動相機與 QR code 偵測器
     async function startCamera() {
       stopCamera();
       clearPendingPhoto();
       const video = document.getElementById('previewVideo');
+
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setPhotoStatus('此瀏覽器不支援相機功能，請手動輸入住戶門號');
         syncActionButtons();
         return;
       }
+
       try {
         mediaStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
           audio: false
         });
+
         video.srcObject = mediaStream;
         await video.play();
+
         if ('BarcodeDetector' in window) {
-          try { barcodeDetector = new BarcodeDetector({ formats: ['qr_code'] }); } catch (_) { barcodeDetector = null; }
+          try {
+            barcodeDetector = new BarcodeDetector({ formats: ['qr_code'] });
+          } catch (_) {
+            barcodeDetector = null;
+          }
         }
+
         isScanning = true;
         setPhotoStatus('相機已啟動，請對準住戶門號 QR code');
         syncActionButtons();
@@ -508,14 +573,18 @@
       }
     }
 
-    // 停止相機與掃描迴圈
     function stopCamera() {
       isScanning = false;
-      if (scanRafId) { cancelAnimationFrame(scanRafId); scanRafId = null; }
-      if (mediaStream) { mediaStream.getTracks().forEach(track => track.stop()); mediaStream = null; }
+      if (scanRafId) {
+        cancelAnimationFrame(scanRafId);
+        scanRafId = null;
+      }
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop());
+        mediaStream = null;
+      }
     }
 
-    // 重新啟動相機並重設掃描狀態
     async function restartCameraAndScan() {
       hasScannedCurrentQr = false;
       clearPendingPhoto();
@@ -526,89 +595,144 @@
       await startCamera();
     }
 
-    // 持續掃描 QR code 迴圈
     async function scanLoop() {
       if (!isScanning) return;
       const video = document.getElementById('previewVideo');
+
       if (video.readyState >= 2 && !hasScannedCurrentQr) {
         let rawValue = '';
+
         if (barcodeDetector) {
           try {
             const codes = await barcodeDetector.detect(video);
-            if (codes && codes.length > 0 && codes[0].rawValue) rawValue = String(codes[0].rawValue).trim();
+            if (codes && codes.length > 0 && codes[0].rawValue) {
+              rawValue = String(codes[0].rawValue).trim();
+            }
           } catch (_) {}
         }
+
         if (!rawValue && typeof jsQR === 'function') {
-          const vw = video.videoWidth, vh = video.videoHeight;
+          const vw = video.videoWidth;
+          const vh = video.videoHeight;
           if (vw > 0 && vh > 0) {
-            decodeCanvas.width = vw; decodeCanvas.height = vh;
+            decodeCanvas.width = vw;
+            decodeCanvas.height = vh;
             decodeCtx.drawImage(video, 0, 0, vw, vh);
             const imgData = decodeCtx.getImageData(0, 0, vw, vh);
             const qrResult = jsQR(imgData.data, vw, vh, { inversionAttempts: 'dontInvert' });
-            if (qrResult && qrResult.data) rawValue = String(qrResult.data).trim();
+            if (qrResult && qrResult.data) {
+              rawValue = String(qrResult.data).trim();
+            }
           }
         }
-        if (rawValue) { handleQrDetected(rawValue); return; }
+
+        if (rawValue) {
+          handleQrDetected(rawValue);
+          return;
+        }
       }
+
       scanRafId = requestAnimationFrame(scanLoop);
     }
 
-    // 掃描到門號 QR code 後帶入並切換至拍照引導
     function handleQrDetected(doorNo) {
       hasScannedCurrentQr = true;
       clearPendingPhoto();
       isScanning = false;
-      if (scanRafId) { cancelAnimationFrame(scanRafId); scanRafId = null; }
+      if (scanRafId) {
+        cancelAnimationFrame(scanRafId);
+        scanRafId = null;
+      }
+
       setRawDoorNo(doorNo, true);
       setPhotoStatus(`已帶入 QR code 住戶門號：${formatDoorDisplayText(doorNo)}。請對準包裹後按「請為包裹拍照」`);
       syncActionButtons();
     }
 
-    // 本機擷取 640x480 JPEG 並凍結攝景框（延後至送出時上傳）
     function capturePhotoLocal() {
       const doorNo = getRawDoorNo();
       const video = document.getElementById('previewVideo');
-      if (!doorNo) { setBanner('error', '請先掃描住戶門號 QR code'); syncActionButtons(); return; }
-      if (!video || video.readyState < 2) { setBanner('error', '相機畫面尚未就緒'); return; }
 
-      const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
-      const targetRatio = 640 / 480, videoRatio = vw / vh;
+      if (!doorNo) {
+        setBanner('error', '請先掃描住戶門號 QR code');
+        syncActionButtons();
+        return;
+      }
+      if (!video || video.readyState < 2) {
+        setBanner('error', '相機畫面尚未就緒，請稍候或按重新啟動相機');
+        return;
+      }
+
+      const vw = video.videoWidth || 640;
+      const vh = video.videoHeight || 480;
+      const targetRatio = 640 / 480;
+      const videoRatio = vw / vh;
+
       let sx = 0, sy = 0, sw = vw, sh = vh;
-      if (videoRatio > targetRatio) { sw = vh * targetRatio; sx = (vw - sw) / 2; }
-      else { sh = vw / targetRatio; sy = (vh - sh) / 2; }
+      if (videoRatio > targetRatio) {
+        sw = vh * targetRatio;
+        sx = (vw - sw) / 2;
+      } else {
+        sh = vw / targetRatio;
+        sy = (vh - sh) / 2;
+      }
 
       const canvas = document.createElement('canvas');
-      canvas.width = 640; canvas.height = 480;
-      canvas.getContext('2d').drawImage(video, sx, sy, sw, sh, 0, 0, 640, 480);
+      canvas.width = 640;
+      canvas.height = 480;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, sx, sy, sw, sh, 0, 0, 640, 480);
 
       pendingPhotoBase64 = canvas.toDataURL('image/jpeg', 0.85);
       pendingPhotoTimestamp = getTaipeiTimestampYYYYMMDDHHmm();
       pendingPhotoDoorNo = doorNo;
 
       freezeCameraCanvas(video, sx, sy, sw, sh);
-      setPhotoStatus(`已暫存照片（待送出上傳）：${doorNo}_${pendingPhotoTimestamp}.jpg`);
+
+      const expectedFileName = `${doorNo}_${pendingPhotoTimestamp}.jpg`;
+      setPhotoStatus(`已暫存照片（待送出上傳）：${expectedFileName}`);
       clearBanner();
       syncActionButtons();
     }
 
-    // 上傳暫存照片至 GAS 指定的 Google 雲端硬碟目錄
     async function uploadPendingPhotoToDrive(doorNo, timestamp, imageBase64) {
       const res = await fetch(GAS_EXEC_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'uploadParcelPhoto', doorNo, timestamp, imageBase64 })
+        body: JSON.stringify({
+          action: 'uploadParcelPhoto',
+          doorNo: doorNo,
+          timestamp: timestamp,
+          imageBase64: imageBase64
+        })
       });
+
       const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || '雲端硬碟照片上傳失敗');
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || '雲端硬碟照片上傳失敗');
+      }
       return data;
     }
 
-    // 送出包裹登記／提領（先上傳照片，再寫入試算表與推播 LINE 通知）
     async function submitParcelAction() {
       const doorNo = getRawDoorNo();
       const { depositCount, pickupCount } = getCounts();
-      if (!doorNo || !pendingPhotoBase64 || pendingPhotoDoorNo !== doorNo) return;
-      if (depositCount === 0 && pickupCount === 0) return;
+
+      if (!doorNo) {
+        setBanner('error', '請先掃描住戶門號 QR code');
+        syncActionButtons();
+        return;
+      }
+      if (!pendingPhotoBase64 || pendingPhotoDoorNo !== doorNo) {
+        setBanner('error', '請先完成「請為包裹拍照」再送出登記');
+        syncActionButtons();
+        return;
+      }
+      if (depositCount === 0 && pickupCount === 0) {
+        setBanner('error', '登計包裹數與提領包裹數不可同時為 0');
+        syncActionButtons();
+        return;
+      }
 
       isSubmitting = true;
       syncActionButtons();
@@ -616,21 +740,28 @@
 
       try {
         setPhotoStatus(`正在上傳照片：${doorNo}_${pendingPhotoTimestamp}.jpg ...`);
-        const photoResult = await uploadPendingPhotoToDrive(doorNo, pendingPhotoTimestamp, pendingPhotoBase64);
+        const photoResult = await uploadPendingPhotoToDrive(
+          doorNo,
+          pendingPhotoTimestamp,
+          pendingPhotoBase64
+        );
 
         const res = await fetch(GAS_EXEC_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'recordParcelAction',
-            doorNo,
-            depositCount,
-            pickupCount,
+            doorNo: doorNo,
+            depositCount: depositCount,
+            pickupCount: pickupCount,
             photoUrl: photoResult.viewUrl || ''
           })
         });
+
         const data = await res.json();
-        if (!res.ok || !data.ok) throw new Error(data.error || '寫入失敗');
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || '寫入失敗');
+        }
 
         let summaryText =
           `登記成功！\n` +
@@ -638,12 +769,14 @@
           `門號：${data.doorNo}\n` +
           `本次登計：${data.depositCount} 件／本次提領：${data.pickupCount} 件\n` +
           `目前未提領：${data.unclaimedCount} 件（已通知 ${data.notifiedCount} 位住戶）`;
-        if (data.alertMessage) summaryText += `\n⚠️ ${data.alertMessage}`;
+
+        if (data.alertMessage) {
+          summaryText += `\n⚠️ ${data.alertMessage}`;
+        }
 
         setBanner('ok', summaryText);
         setPhotoStatus(`已上傳：${photoResult.fileName}`);
 
-        // 重設表單與狀態機，準備下一筆掃描
         setRawDoorNo('', true);
         document.getElementById('depositInput').value = '0';
         document.getElementById('pickupInput').value = '0';
@@ -662,8 +795,10 @@
       }
     }
 
-    // 初始化與卸載清理
-    window.addEventListener('DOMContentLoaded', () => { syncActionButtons(); startCamera(); });
+    window.addEventListener('DOMContentLoaded', () => {
+      syncActionButtons();
+      startCamera();
+    });
     window.addEventListener('beforeunload', stopCamera);
   </script>
 </body>
